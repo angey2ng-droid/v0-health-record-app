@@ -7,6 +7,7 @@ import {
   Calendar,
   ChevronRight,
   FileText,
+  Pencil,
   Phone,
   Trash2,
   User,
@@ -18,6 +19,7 @@ interface PatientListProps {
   patients: Patient[];
   records: HealthRecord[];
   onSelectPatient: (patient: Patient) => void;
+  onEditPatient: (patient: Patient) => void;
   onDeletePatient: (patientId: string) => void;
   selectedPatientId?: string;
 }
@@ -26,6 +28,7 @@ export function PatientList({
   patients,
   records,
   onSelectPatient,
+  onEditPatient,
   onDeletePatient,
   selectedPatientId,
 }: PatientListProps) {
@@ -95,6 +98,18 @@ export function PatientList({
                 <Button
                   variant="ghost"
                   size="icon"
+                  className="text-muted-foreground hover:text-primary"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEditPatient(patient);
+                  }}
+                >
+                  <Pencil className="h-4 w-4" />
+                  <span className="sr-only">Edit pasien</span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
                   className="text-muted-foreground hover:text-destructive"
                   onClick={(e) => {
                     e.stopPropagation();
@@ -102,6 +117,7 @@ export function PatientList({
                   }}
                 >
                   <Trash2 className="h-4 w-4" />
+                  <span className="sr-only">Hapus pasien</span>
                 </Button>
                 <ChevronRight className="h-5 w-5 text-muted-foreground" />
               </div>

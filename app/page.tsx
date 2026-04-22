@@ -23,6 +23,7 @@ import {
   Activity,
   ArrowLeft,
   Heart,
+  Pencil,
   Plus,
   Stethoscope,
   User,
@@ -53,6 +54,7 @@ export default function HealthApp() {
     id: string;
   } | null>(null);
   const [activeTab, setActiveTab] = useState("list");
+  const [editingPatient, setEditingPatient] = useState<Patient | null>(null);
 
   // Load data from localStorage
   useEffect(() => {
@@ -80,6 +82,17 @@ export default function HealthApp() {
   const handleAddPatient = (patient: Patient) => {
     setPatients((prev) => [...prev, patient]);
     setShowPatientForm(false);
+  };
+
+  const handleUpdatePatient = (updatedPatient: Patient) => {
+    setPatients((prev) =>
+      prev.map((p) => (p.id === updatedPatient.id ? updatedPatient : p))
+    );
+    // Update selectedPatient if it's the one being edited
+    if (selectedPatient?.id === updatedPatient.id) {
+      setSelectedPatient(updatedPatient);
+    }
+    setEditingPatient(null);
   };
 
   const handleDeletePatient = (patientId: string) => {
@@ -197,6 +210,7 @@ export default function HealthApp() {
                 patients={patients}
                 records={records}
                 onSelectPatient={setSelectedPatient}
+                onEditPatient={setEditingPatient}
                 onDeletePatient={(id) =>
                   setDeleteConfirm({ type: "patient", id })
                 }
@@ -270,25 +284,36 @@ export default function HealthApp() {
 
               <TabsContent value="profile">
                 <div className="bg-card rounded-xl p-6 shadow space-y-4">
-                  <div className="flex items-center gap-4">
-                    <div
-                      className={`w-16 h-16 rounded-full flex items-center justify-center ${
-                        selectedPatient.jenisKelamin === "pria"
-                          ? "bg-blue-100 text-blue-600"
-                          : "bg-pink-100 text-pink-600"
-                      }`}
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-center gap-4">
+                      <div
+                        className={`w-16 h-16 rounded-full flex items-center justify-center ${
+                          selectedPatient.jenisKelamin === "pria"
+                            ? "bg-blue-100 text-blue-600"
+                            : "bg-pink-100 text-pink-600"
+                        }`}
+                      >
+                        <User className="h-8 w-8" />
+                      </div>
+                      <div>
+                        <h2 className="text-xl font-bold">{selectedPatient.nama}</h2>
+                        <p className="text-muted-foreground">
+                          {selectedPatient.jenisKelamin === "pria"
+                            ? "Laki-laki"
+                            : "Perempuan"}{" "}
+                          • {calculateAge(selectedPatient.tanggalLahir)} tahun
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-2"
+                      onClick={() => setEditingPatient(selectedPatient)}
                     >
-                      <User className="h-8 w-8" />
-                    </div>
-                    <div>
-                      <h2 className="text-xl font-bold">{selectedPatient.nama}</h2>
-                      <p className="text-muted-foreground">
-                        {selectedPatient.jenisKelamin === "pria"
-                          ? "Laki-laki"
-                          : "Perempuan"}{" "}
-                        • {calculateAge(selectedPatient.tanggalLahir)} tahun
-                      </p>
-                    </div>
+                      <Pencil className="h-4 w-4" />
+                      Edit
+                    </Button>
                   </div>
                   <div className="divide-y">
                     <div className="py-3">
@@ -335,6 +360,21 @@ export default function HealthApp() {
             <DialogTitle className="sr-only">Tambah Pasien Baru</DialogTitle>
           </DialogHeader>
           <PatientForm onSubmit={handleAddPatient} />
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Patient Dialog */}
+      <Dialog open={!!editingPatient} onOpenChange={(open) => !open && setEditingPatient(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="sr-only">Edit Data Pasien</DialogTitle>
+          </DialogHeader>
+          {editingPatient && (
+            <PatientForm 
+              onSubmit={handleUpdatePatient} 
+              initialData={editingPatient} 
+            />
+          )}
         </DialogContent>
       </Dialog>
 
