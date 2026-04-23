@@ -40,31 +40,41 @@ export function RecordsHistory({
   );
 
   const getOverallStatus = (record: HealthRecord) => {
-    const bloodPressureResult = getBloodPressureResult(
-      record.sistolik,
-      record.diastolik
-    );
-    const bloodSugarRange =
-      record.jenisGulaDarah === "puasa"
-        ? healthRanges.gulaDarahPuasa
-        : healthRanges.gulaDarahSewaktu;
-    const bloodSugarResult = evaluateHealth(record.gulaDarah, bloodSugarRange);
-    const cholesterolResult = evaluateHealth(
-      record.kolesterolTotal,
-      healthRanges.kolesterolTotal
-    );
-    const uricAcidRange =
-      patient.jenisKelamin === "pria"
-        ? healthRanges.asamUratPria
-        : healthRanges.asamUratWanita;
-    const uricAcidResult = evaluateHealth(record.asamUrat, uricAcidRange);
+    const statuses: string[] = [];
 
-    const statuses = [
-      bloodPressureResult.status,
-      bloodSugarResult.status,
-      cholesterolResult.status,
-      uricAcidResult.status,
-    ];
+    if (record.tekananDarah) {
+      const bloodPressureResult = getBloodPressureResult(
+        record.tekananDarah.sistolik,
+        record.tekananDarah.diastolik
+      );
+      statuses.push(bloodPressureResult.status);
+    }
+
+    if (record.gulaDarah) {
+      const bloodSugarRange =
+        record.gulaDarah.tipe === "puasa"
+          ? healthRanges.gulaDarahPuasa
+          : healthRanges.gulaDarahSewaktu;
+      const bloodSugarResult = evaluateHealth(record.gulaDarah.nilai, bloodSugarRange);
+      statuses.push(bloodSugarResult.status);
+    }
+
+    if (record.kolesterol?.total) {
+      const cholesterolResult = evaluateHealth(
+        record.kolesterol.total,
+        healthRanges.kolesterolTotal
+      );
+      statuses.push(cholesterolResult.status);
+    }
+
+    if (record.asamUrat) {
+      const uricAcidRange =
+        patient.jenisKelamin === "pria"
+          ? healthRanges.asamUratPria
+          : healthRanges.asamUratWanita;
+      const uricAcidResult = evaluateHealth(record.asamUrat, uricAcidRange);
+      statuses.push(uricAcidResult.status);
+    }
 
     if (statuses.some((s) => s === "sangat_tinggi")) return "sangat_tinggi";
     if (statuses.some((s) => s === "tinggi")) return "tinggi";
@@ -101,6 +111,23 @@ export function RecordsHistory({
       default:
         return <Badge variant="secondary">-</Badge>;
     }
+  };
+
+  const getRecordSummary = (record: HealthRecord) => {
+    const parts: string[] = [];
+    if (record.tekananDarah) {
+      parts.push(`TD: ${record.tekananDarah.sistolik}/${record.tekananDarah.diastolik}`);
+    }
+    if (record.gulaDarah) {
+      parts.push(`GD: ${record.gulaDarah.nilai}`);
+    }
+    if (record.kolesterol?.total) {
+      parts.push(`Kol: ${record.kolesterol.total}`);
+    }
+    if (record.asamUrat) {
+      parts.push(`AU: ${record.asamUrat}`);
+    }
+    return parts.join(" • ");
   };
 
   if (sortedRecords.length === 0) {
@@ -140,15 +167,9 @@ export function RecordsHistory({
                     </div>
                     <div>
                       <p className="font-medium">{formatDate(record.tanggal)}</p>
-                      <div className="flex items-center gap-2 mt-1 text-sm text-muted-foreground">
-                        <span>TD: {record.sistolik}/{record.diastolik}</span>
-                        <span>•</span>
-                        <span>GD: {record.gulaDarah}</span>
-                        <span>•</span>
-                        <span>Kol: {record.kolesterolTotal}</span>
-                        <span>•</span>
-                        <span>AU: {record.asamUrat}</span>
-                      </div>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        {getRecordSummary(record) || "Tidak ada data"}
+                      </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">

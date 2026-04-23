@@ -118,51 +118,52 @@ function ResultItem({
 }
 
 export function HealthResultCard({ record, patient }: HealthResultCardProps) {
-  const bloodPressureResult = getBloodPressureResult(
-    record.sistolik,
-    record.diastolik
-  );
+  const allStatuses: string[] = [];
 
-  const bloodSugarRange =
-    record.jenisGulaDarah === "puasa"
-      ? healthRanges.gulaDarahPuasa
-      : healthRanges.gulaDarahSewaktu;
-  const bloodSugarResult = evaluateHealth(record.gulaDarah, bloodSugarRange);
+  // Blood pressure
+  const bloodPressureResult = record.tekananDarah
+    ? getBloodPressureResult(record.tekananDarah.sistolik, record.tekananDarah.diastolik)
+    : null;
+  if (bloodPressureResult) allStatuses.push(bloodPressureResult.status);
 
-  const cholesterolTotalResult = evaluateHealth(
-    record.kolesterolTotal,
-    healthRanges.kolesterolTotal
-  );
-  const cholesterolLDLResult = evaluateHealth(
-    record.kolesterolLDL,
-    healthRanges.kolesterolLDL
-  );
-  const cholesterolHDLResult = evaluateHealth(
-    record.kolesterolHDL,
-    healthRanges.kolesterolHDL,
-    true
-  );
+  // Blood sugar
+  const bloodSugarRange = record.gulaDarah?.tipe === "puasa"
+    ? healthRanges.gulaDarahPuasa
+    : healthRanges.gulaDarahSewaktu;
+  const bloodSugarResult = record.gulaDarah
+    ? evaluateHealth(record.gulaDarah.nilai, bloodSugarRange)
+    : null;
+  if (bloodSugarResult) allStatuses.push(bloodSugarResult.status);
 
-  const uricAcidRange =
-    patient.jenisKelamin === "pria"
-      ? healthRanges.asamUratPria
-      : healthRanges.asamUratWanita;
-  const uricAcidResult = evaluateHealth(record.asamUrat, uricAcidRange);
+  // Cholesterol
+  const cholesterolTotalResult = record.kolesterol?.total
+    ? evaluateHealth(record.kolesterol.total, healthRanges.kolesterolTotal)
+    : null;
+  const cholesterolLDLResult = record.kolesterol?.ldl
+    ? evaluateHealth(record.kolesterol.ldl, healthRanges.kolesterolLDL)
+    : null;
+  const cholesterolHDLResult = record.kolesterol?.hdl
+    ? evaluateHealth(record.kolesterol.hdl, healthRanges.kolesterolHDL, true)
+    : null;
+  if (cholesterolTotalResult) allStatuses.push(cholesterolTotalResult.status);
+  if (cholesterolLDLResult) allStatuses.push(cholesterolLDLResult.status);
+  if (cholesterolHDLResult) allStatuses.push(cholesterolHDLResult.status);
+
+  // Uric acid
+  const uricAcidRange = patient.jenisKelamin === "pria"
+    ? healthRanges.asamUratPria
+    : healthRanges.asamUratWanita;
+  const uricAcidResult = record.asamUrat
+    ? evaluateHealth(record.asamUrat, uricAcidRange)
+    : null;
+  if (uricAcidResult) allStatuses.push(uricAcidResult.status);
 
   // Calculate overall health status
-  const allStatuses = [
-    bloodPressureResult.status,
-    bloodSugarResult.status,
-    cholesterolTotalResult.status,
-    cholesterolLDLResult.status,
-    cholesterolHDLResult.status,
-    uricAcidResult.status,
-  ];
   const hasHighRisk = allStatuses.some(
     (s) => s === "tinggi" || s === "sangat_tinggi"
   );
   const hasLowRisk = allStatuses.some((s) => s === "rendah");
-  const isAllNormal = allStatuses.every((s) => s === "normal");
+  const isAllNormal = allStatuses.length > 0 && allStatuses.every((s) => s === "normal");
 
   return (
     <Card className="border-0 shadow-lg overflow-hidden">
@@ -207,73 +208,85 @@ export function HealthResultCard({ record, patient }: HealthResultCardProps) {
       </CardHeader>
       <CardContent className="p-0">
         <Accordion type="multiple" className="divide-y">
-          <ResultItem
-            icon={<Heart className="h-5 w-5 text-red-500" />}
-            title="Tekanan Darah"
-            value={`${record.sistolik}/${record.diastolik}`}
-            unit="mmHg"
-            status={bloodPressureResult.status}
-            label={bloodPressureResult.label}
-            advice={bloodPressureResult.advice}
-            bgColor={bloodPressureResult.bgColor}
-          />
+          {bloodPressureResult && record.tekananDarah && (
+            <ResultItem
+              icon={<Heart className="h-5 w-5 text-red-500" />}
+              title="Tekanan Darah"
+              value={`${record.tekananDarah.sistolik}/${record.tekananDarah.diastolik}`}
+              unit="mmHg"
+              status={bloodPressureResult.status}
+              label={bloodPressureResult.label}
+              advice={bloodPressureResult.advice}
+              bgColor={bloodPressureResult.bgColor}
+            />
+          )}
 
-          <ResultItem
-            icon={<Droplets className="h-5 w-5 text-blue-500" />}
-            title={`Gula Darah ${
-              record.jenisGulaDarah === "puasa" ? "Puasa" : "Sewaktu"
-            }`}
-            value={record.gulaDarah}
-            unit="mg/dL"
-            status={bloodSugarResult.status}
-            label={bloodSugarResult.label}
-            advice={bloodSugarResult.advice}
-            bgColor={bloodSugarResult.bgColor}
-          />
+          {bloodSugarResult && record.gulaDarah && (
+            <ResultItem
+              icon={<Droplets className="h-5 w-5 text-blue-500" />}
+              title={`Gula Darah ${
+                record.gulaDarah.tipe === "puasa" ? "Puasa" : "Sewaktu"
+              }`}
+              value={record.gulaDarah.nilai}
+              unit="mg/dL"
+              status={bloodSugarResult.status}
+              label={bloodSugarResult.label}
+              advice={bloodSugarResult.advice}
+              bgColor={bloodSugarResult.bgColor}
+            />
+          )}
 
-          <ResultItem
-            icon={<TestTube className="h-5 w-5 text-amber-500" />}
-            title="Kolesterol Total"
-            value={record.kolesterolTotal}
-            unit="mg/dL"
-            status={cholesterolTotalResult.status}
-            label={cholesterolTotalResult.label}
-            advice={cholesterolTotalResult.advice}
-            bgColor={cholesterolTotalResult.bgColor}
-          />
+          {cholesterolTotalResult && record.kolesterol?.total && (
+            <ResultItem
+              icon={<TestTube className="h-5 w-5 text-amber-500" />}
+              title="Kolesterol Total"
+              value={record.kolesterol.total}
+              unit="mg/dL"
+              status={cholesterolTotalResult.status}
+              label={cholesterolTotalResult.label}
+              advice={cholesterolTotalResult.advice}
+              bgColor={cholesterolTotalResult.bgColor}
+            />
+          )}
 
-          <ResultItem
-            icon={<TestTube className="h-5 w-5 text-orange-500" />}
-            title="Kolesterol LDL"
-            value={record.kolesterolLDL}
-            unit="mg/dL"
-            status={cholesterolLDLResult.status}
-            label={cholesterolLDLResult.label}
-            advice={cholesterolLDLResult.advice}
-            bgColor={cholesterolLDLResult.bgColor}
-          />
+          {cholesterolLDLResult && record.kolesterol?.ldl && (
+            <ResultItem
+              icon={<TestTube className="h-5 w-5 text-orange-500" />}
+              title="Kolesterol LDL"
+              value={record.kolesterol.ldl}
+              unit="mg/dL"
+              status={cholesterolLDLResult.status}
+              label={cholesterolLDLResult.label}
+              advice={cholesterolLDLResult.advice}
+              bgColor={cholesterolLDLResult.bgColor}
+            />
+          )}
 
-          <ResultItem
-            icon={<TestTube className="h-5 w-5 text-green-500" />}
-            title="Kolesterol HDL"
-            value={record.kolesterolHDL}
-            unit="mg/dL"
-            status={cholesterolHDLResult.status}
-            label={cholesterolHDLResult.label}
-            advice={cholesterolHDLResult.advice}
-            bgColor={cholesterolHDLResult.bgColor}
-          />
+          {cholesterolHDLResult && record.kolesterol?.hdl && (
+            <ResultItem
+              icon={<TestTube className="h-5 w-5 text-green-500" />}
+              title="Kolesterol HDL"
+              value={record.kolesterol.hdl}
+              unit="mg/dL"
+              status={cholesterolHDLResult.status}
+              label={cholesterolHDLResult.label}
+              advice={cholesterolHDLResult.advice}
+              bgColor={cholesterolHDLResult.bgColor}
+            />
+          )}
 
-          <ResultItem
-            icon={<TestTube className="h-5 w-5 text-purple-500" />}
-            title="Asam Urat"
-            value={record.asamUrat}
-            unit="mg/dL"
-            status={uricAcidResult.status}
-            label={uricAcidResult.label}
-            advice={uricAcidResult.advice}
-            bgColor={uricAcidResult.bgColor}
-          />
+          {uricAcidResult && record.asamUrat && (
+            <ResultItem
+              icon={<TestTube className="h-5 w-5 text-purple-500" />}
+              title="Asam Urat"
+              value={record.asamUrat}
+              unit="mg/dL"
+              status={uricAcidResult.status}
+              label={uricAcidResult.label}
+              advice={uricAcidResult.advice}
+              bgColor={uricAcidResult.bgColor}
+            />
+          )}
         </Accordion>
 
         {record.catatan && (

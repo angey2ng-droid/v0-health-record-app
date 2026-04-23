@@ -19,29 +19,33 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { User, Phone, MapPin, Calendar } from "lucide-react";
+import { User, Phone, MapPin, Calendar, Loader2 } from "lucide-react";
 import type { Patient } from "@/lib/health-utils";
 
 interface PatientFormProps {
   onSubmit: (patient: Patient) => void;
   initialData?: Patient;
+  isSaving?: boolean;
 }
 
-export function PatientForm({ onSubmit, initialData }: PatientFormProps) {
+export function PatientForm({ onSubmit, initialData, isSaving }: PatientFormProps) {
   const [formData, setFormData] = useState({
     nama: initialData?.nama || "",
     tanggalLahir: initialData?.tanggalLahir || "",
     jenisKelamin: initialData?.jenisKelamin || ("pria" as "pria" | "wanita"),
     alamat: initialData?.alamat || "",
-    noTelepon: initialData?.noTelepon || "",
+    telepon: initialData?.telepon || "",
   });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const patient: Patient = {
       id: initialData?.id || crypto.randomUUID(),
-      ...formData,
-      createdAt: initialData?.createdAt || new Date().toISOString(),
+      nama: formData.nama,
+      tanggalLahir: formData.tanggalLahir,
+      jenisKelamin: formData.jenisKelamin,
+      alamat: formData.alamat,
+      telepon: formData.telepon,
     };
     onSubmit(patient);
   };
@@ -114,19 +118,18 @@ export function PatientForm({ onSubmit, initialData }: PatientFormProps) {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="noTelepon" className="flex items-center gap-2">
+            <Label htmlFor="telepon" className="flex items-center gap-2">
               <Phone className="h-4 w-4 text-muted-foreground" />
               No. Telepon
             </Label>
             <Input
-              id="noTelepon"
+              id="telepon"
               type="tel"
               placeholder="08xxxxxxxxxx"
-              value={formData.noTelepon}
+              value={formData.telepon}
               onChange={(e) =>
-                setFormData({ ...formData, noTelepon: e.target.value })
+                setFormData({ ...formData, telepon: e.target.value })
               }
-              required
               className="h-11"
             />
           </div>
@@ -143,13 +146,21 @@ export function PatientForm({ onSubmit, initialData }: PatientFormProps) {
               onChange={(e) =>
                 setFormData({ ...formData, alamat: e.target.value })
               }
-              required
               className="min-h-[80px]"
             />
           </div>
 
-          <Button type="submit" className="w-full h-11 font-semibold">
-            {initialData ? "Simpan Perubahan" : "Tambah Pasien"}
+          <Button type="submit" className="w-full h-11 font-semibold" disabled={isSaving}>
+            {isSaving ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                Menyimpan...
+              </>
+            ) : initialData ? (
+              "Simpan Perubahan"
+            ) : (
+              "Tambah Pasien"
+            )}
           </Button>
         </form>
       </CardContent>

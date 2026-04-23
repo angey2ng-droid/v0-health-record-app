@@ -240,23 +240,28 @@ export interface Patient {
   nama: string;
   tanggalLahir: string;
   jenisKelamin: "pria" | "wanita";
-  alamat: string;
-  noTelepon: string;
-  createdAt: string;
+  alamat?: string;
+  telepon?: string;
 }
 
 export interface HealthRecord {
   id: string;
   patientId: string;
   tanggal: string;
-  sistolik: number;
-  diastolik: number;
-  gulaDarah: number;
-  jenisGulaDarah: "puasa" | "sewaktu";
-  kolesterolTotal: number;
-  kolesterolLDL: number;
-  kolesterolHDL: number;
-  asamUrat: number;
+  tekananDarah?: {
+    sistolik: number;
+    diastolik: number;
+  };
+  gulaDarah?: {
+    nilai: number;
+    tipe: "puasa" | "sewaktu";
+  };
+  kolesterol?: {
+    total?: number;
+    ldl?: number;
+    hdl?: number;
+  };
+  asamUrat?: number;
   catatan?: string;
 }
 

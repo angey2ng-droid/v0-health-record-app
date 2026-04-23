@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -23,8 +23,10 @@ import {
   Activity,
   ArrowLeft,
   Heart,
+  Loader2,
   Pencil,
   Plus,
+  RefreshCw,
   Stethoscope,
   User,
   Users,
@@ -36,11 +38,6 @@ import { HealthResultCard } from "@/components/health-result-card";
 import { RecordsHistory } from "@/components/records-history";
 import type { HealthRecord, Patient } from "@/lib/health-utils";
 import { calculateAge } from "@/lib/health-utils";
-
-const STORAGE_KEYS = {
-  patients: "health-app-patients",
-  records: "health-app-records",
-};
 
 export default function HealthApp() {
   const [patients, setPatients] = useState<Patient[]>([]);
@@ -55,69 +52,161 @@ export default function HealthApp() {
   } | null>(null);
   const [activeTab, setActiveTab] = useState("list");
   const [editingPatient, setEditingPatient] = useState<Patient | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
 
-  // Load data from localStorage
-  useEffect(() => {
-    const savedPatients = localStorage.getItem(STORAGE_KEYS.patients);
-    const savedRecords = localStorage.getItem(STORAGE_KEYS.records);
+  // Fetch data from database
+  const fetchData = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const [patientsRes, recordsRes] = await Promise.all([
+        fetch("/api/patients"),
+        fetch("/api/health-records"),
+      ]);
 
-    if (savedPatients) {
-      setPatients(JSON.parse(savedPatients));
-    }
-    if (savedRecords) {
-      setRecords(JSON.parse(savedRecords));
+      if (patientsRes.ok) {
+        const patientsData = await patientsRes.json();
+        setPatients(patientsData);
+      }
+
+      if (recordsRes.ok) {
+        const recordsData = await recordsRes.json();
+        setRecords(recordsData);
+      }
+    } catch (error) {
+      console.error("Error fetching data:", error);
+    } finally {
+      setIsLoading(false);
     }
   }, []);
 
-  // Save patients to localStorage
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.patients, JSON.stringify(patients));
-  }, [patients]);
+    fetchData();
+  }, [fetchData]);
 
-  // Save records to localStorage
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.records, JSON.stringify(records));
-  }, [records]);
+  const handleAddPatient = async (patient: Patient) => {
+    setIsSaving(true);
+    try {
+      const res = await fetch("/api/patients", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patient),
+      });
 
-  const handleAddPatient = (patient: Patient) => {
-    setPatients((prev) => [...prev, patient]);
-    setShowPatientForm(false);
-  };
-
-  const handleUpdatePatient = (updatedPatient: Patient) => {
-    setPatients((prev) =>
-      prev.map((p) => (p.id === updatedPatient.id ? updatedPatient : p))
-    );
-    // Update selectedPatient if it's the one being edited
-    if (selectedPatient?.id === updatedPatient.id) {
-      setSelectedPatient(updatedPatient);
+      if (res.ok) {
+        const newPatient = await res.json();
+        setPatients((prev) => [newPatient, ...prev]);
+        setShowPatientForm(false);
+      }
+    } catch (error) {
+      console.error("Error adding patient:", error);
+    } finally {
+      setIsSaving(false);
     }
-    setEditingPatient(null);
   };
 
-  const handleDeletePatient = (patientId: string) => {
-    setPatients((prev) => prev.filter((p) => p.id !== patientId));
-    setRecords((prev) => prev.filter((r) => r.patientId !== patientId));
-    if (selectedPatient?.id === patientId) {
-      setSelectedPatient(null);
+  const handleUpdatePatient = async (updatedPatient: Patient) => {
+    setIsSaving(true);
+    try {
+      const res = await fetch(`/api/patients/${updatedPatient.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updatedPatient),
+      });
+
+      if (res.ok) {
+        const patient = await res.json();
+        setPatients((prev) =>
+          prev.map((p) => (p.id === patient.id ? patient : p))
+        );
+        if (selectedPatient?.id === patient.id) {
+          setSelectedPatient(patient);
+        }
+        setEditingPatient(null);
+      }
+    } catch (error) {
+      console.error("Error updating patient:", error);
+    } finally {
+      setIsSaving(false);
     }
-    setDeleteConfirm(null);
   };
 
-  const handleAddRecord = (record: HealthRecord) => {
-    setRecords((prev) => [...prev, record]);
-    setLatestRecord(record);
-    setShowRecordForm(false);
+  const handleDeletePatient = async (patientId: string) => {
+    setIsSaving(true);
+    try {
+      const res = await fetch(`/api/patients/${patientId}`, {
+        method: "DELETE",
+      });
+
+      if (res.ok) {
+        setPatients((prev) => prev.filter((p) => p.id !== patientId));
+        setRecords((prev) => prev.filter((r) => r.patientId !== patientId));
+        if (selectedPatient?.id === patientId) {
+          setSelectedPatient(null);
+        }
+        setDeleteConfirm(null);
+      }
+    } catch (error) {
+      console.error("Error deleting patient:", error);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const handleDeleteRecord = (recordId: string) => {
-    setRecords((prev) => prev.filter((r) => r.id !== recordId));
-    setDeleteConfirm(null);
+  const handleAddRecord = async (record: HealthRecord) => {
+    setIsSaving(true);
+    try {
+      const res = await fetch("/api/health-records", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(record),
+      });
+
+      if (res.ok) {
+        const newRecord = await res.json();
+        setRecords((prev) => [newRecord, ...prev]);
+        setLatestRecord(newRecord);
+        setShowRecordForm(false);
+      }
+    } catch (error) {
+      console.error("Error adding record:", error);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDeleteRecord = async (recordId: string) => {
+    setIsSaving(true);
+    try {
+      const res = await fetch(`/api/health-records/${recordId}`, {
+        method: "DELETE",
+      });
+
+      if (res.ok) {
+        setRecords((prev) => prev.filter((r) => r.id !== recordId));
+        setDeleteConfirm(null);
+      }
+    } catch (error) {
+      console.error("Error deleting record:", error);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const patientRecords = selectedPatient
     ? records.filter((r) => r.patientId === selectedPatient.id)
     : [];
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center space-y-4">
+          <Loader2 className="h-10 w-10 animate-spin mx-auto text-primary" />
+          <p className="text-muted-foreground">Memuat data...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -157,12 +246,25 @@ export default function HealthApp() {
                 </p>
               </div>
             </div>
-            {!selectedPatient && (
-              <Button onClick={() => setShowPatientForm(true)} className="gap-2">
-                <Plus className="h-4 w-4" />
-                <span className="hidden sm:inline">Tambah Pasien</span>
-              </Button>
-            )}
+            <div className="flex items-center gap-2">
+              {!selectedPatient && (
+                <>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={fetchData}
+                    disabled={isLoading}
+                  >
+                    <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+                    <span className="sr-only">Refresh</span>
+                  </Button>
+                  <Button onClick={() => setShowPatientForm(true)} className="gap-2">
+                    <Plus className="h-4 w-4" />
+                    <span className="hidden sm:inline">Tambah Pasien</span>
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </header>
@@ -242,8 +344,13 @@ export default function HealthApp() {
                   onClick={() => setShowRecordForm(true)}
                   className="w-full gap-2"
                   size="lg"
+                  disabled={isSaving}
                 >
-                  <Plus className="h-5 w-5" />
+                  {isSaving ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : (
+                    <Plus className="h-5 w-5" />
+                  )}
                   Tambah Pencatatan Baru
                 </Button>
 
@@ -310,6 +417,7 @@ export default function HealthApp() {
                       size="sm"
                       className="gap-2"
                       onClick={() => setEditingPatient(selectedPatient)}
+                      disabled={isSaving}
                     >
                       <Pencil className="h-4 w-4" />
                       Edit
@@ -333,11 +441,11 @@ export default function HealthApp() {
                     </div>
                     <div className="py-3">
                       <p className="text-sm text-muted-foreground">No. Telepon</p>
-                      <p className="font-medium">{selectedPatient.noTelepon}</p>
+                      <p className="font-medium">{selectedPatient.telepon || "-"}</p>
                     </div>
                     <div className="py-3">
                       <p className="text-sm text-muted-foreground">Alamat</p>
-                      <p className="font-medium">{selectedPatient.alamat}</p>
+                      <p className="font-medium">{selectedPatient.alamat || "-"}</p>
                     </div>
                     <div className="py-3">
                       <p className="text-sm text-muted-foreground">
@@ -359,7 +467,7 @@ export default function HealthApp() {
           <DialogHeader>
             <DialogTitle className="sr-only">Tambah Pasien Baru</DialogTitle>
           </DialogHeader>
-          <PatientForm onSubmit={handleAddPatient} />
+          <PatientForm onSubmit={handleAddPatient} isSaving={isSaving} />
         </DialogContent>
       </Dialog>
 
@@ -372,7 +480,8 @@ export default function HealthApp() {
           {editingPatient && (
             <PatientForm 
               onSubmit={handleUpdatePatient} 
-              initialData={editingPatient} 
+              initialData={editingPatient}
+              isSaving={isSaving}
             />
           )}
         </DialogContent>
@@ -388,6 +497,7 @@ export default function HealthApp() {
             <HealthRecordForm
               patientId={selectedPatient.id}
               onSubmit={handleAddRecord}
+              isSaving={isSaving}
             />
           )}
         </DialogContent>
@@ -408,9 +518,10 @@ export default function HealthApp() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogCancel disabled={isSaving}>Batal</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={isSaving}
               onClick={() => {
                 if (deleteConfirm?.type === "patient") {
                   handleDeletePatient(deleteConfirm.id);
@@ -419,6 +530,9 @@ export default function HealthApp() {
                 }
               }}
             >
+              {isSaving ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : null}
               Hapus
             </AlertDialogAction>
           </AlertDialogFooter>

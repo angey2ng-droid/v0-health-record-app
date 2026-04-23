@@ -19,17 +19,19 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Activity, Droplets, Heart, TestTube } from "lucide-react";
+import { Activity, Droplets, Heart, Loader2, TestTube } from "lucide-react";
 import type { HealthRecord } from "@/lib/health-utils";
 
 interface HealthRecordFormProps {
   patientId: string;
   onSubmit: (record: HealthRecord) => void;
+  isSaving?: boolean;
 }
 
 export function HealthRecordForm({
   patientId,
   onSubmit,
+  isSaving,
 }: HealthRecordFormProps) {
   const [formData, setFormData] = useState({
     tanggal: new Date().toISOString().split("T")[0],
@@ -50,14 +52,20 @@ export function HealthRecordForm({
       id: crypto.randomUUID(),
       patientId,
       tanggal: formData.tanggal,
-      sistolik: Number(formData.sistolik),
-      diastolik: Number(formData.diastolik),
-      gulaDarah: Number(formData.gulaDarah),
-      jenisGulaDarah: formData.jenisGulaDarah,
-      kolesterolTotal: Number(formData.kolesterolTotal),
-      kolesterolLDL: Number(formData.kolesterolLDL),
-      kolesterolHDL: Number(formData.kolesterolHDL),
-      asamUrat: Number(formData.asamUrat),
+      tekananDarah: formData.sistolik && formData.diastolik ? {
+        sistolik: Number(formData.sistolik),
+        diastolik: Number(formData.diastolik),
+      } : undefined,
+      gulaDarah: formData.gulaDarah ? {
+        nilai: Number(formData.gulaDarah),
+        tipe: formData.jenisGulaDarah,
+      } : undefined,
+      kolesterol: formData.kolesterolTotal || formData.kolesterolLDL || formData.kolesterolHDL ? {
+        total: formData.kolesterolTotal ? Number(formData.kolesterolTotal) : undefined,
+        ldl: formData.kolesterolLDL ? Number(formData.kolesterolLDL) : undefined,
+        hdl: formData.kolesterolHDL ? Number(formData.kolesterolHDL) : undefined,
+      } : undefined,
+      asamUrat: formData.asamUrat ? Number(formData.asamUrat) : undefined,
       catatan: formData.catatan || undefined,
     };
     onSubmit(record);
@@ -285,8 +293,15 @@ export function HealthRecordForm({
             />
           </div>
 
-          <Button type="submit" className="w-full h-11 font-semibold">
-            Simpan Hasil Pemeriksaan
+          <Button type="submit" className="w-full h-11 font-semibold" disabled={isSaving}>
+            {isSaving ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                Menyimpan...
+              </>
+            ) : (
+              "Simpan Hasil Pemeriksaan"
+            )}
           </Button>
         </form>
       </CardContent>
