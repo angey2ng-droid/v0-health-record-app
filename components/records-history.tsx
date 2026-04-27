@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Calendar, Eye, FileText, Trash2 } from "lucide-react";
+import { Calendar, Eye, FileText, Trash2, Pencil } from "lucide-react";
 import type { HealthRecord, Patient } from "@/lib/health-utils";
 import {
   evaluateHealth,
@@ -24,12 +24,14 @@ interface RecordsHistoryProps {
   records: HealthRecord[];
   patient: Patient;
   onDeleteRecord: (recordId: string) => void;
+  onEditRecord: (record: HealthRecord) => void;
 }
 
 export function RecordsHistory({
   records,
   patient,
   onDeleteRecord,
+  onEditRecord,
 }: RecordsHistoryProps) {
   const [selectedRecord, setSelectedRecord] = useState<HealthRecord | null>(
     null
@@ -177,9 +179,18 @@ export function RecordsHistory({
                     <Button
                       variant="ghost"
                       size="icon"
+                      onClick={() => onEditRecord(record)}
+                    >
+                      <Pencil className="h-4 w-4" />
+                      <span className="sr-only">Edit pemeriksaan</span>
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       onClick={() => setSelectedRecord(record)}
                     >
                       <Eye className="h-4 w-4" />
+                      <span className="sr-only">Lihat detail</span>
                     </Button>
                     <Button
                       variant="ghost"
@@ -188,6 +199,7 @@ export function RecordsHistory({
                       onClick={() => onDeleteRecord(record.id)}
                     >
                       <Trash2 className="h-4 w-4" />
+                      <span className="sr-only">Hapus pemeriksaan</span>
                     </Button>
                   </div>
                 </div>
